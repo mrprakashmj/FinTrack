@@ -74,6 +74,9 @@ export default function AddTransactionSheet({ isOpen, onOpenChange }: AddTransac
     defaultValues: {
       type: 'expense',
       description: '',
+      amount: 0,
+      category: '',
+      date: new Date(),
     },
   });
 
