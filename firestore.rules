@@ -55,7 +55,7 @@ service cloud.firestore {
      * In prototyping mode, we only validate fields essential for auth/structure.
      */
     function hasValidUserDataOnCreate(userId) {
-      return request.resource.data.id == userId;
+      return request.resource.data.uid == userId;
     }
 
     /**
@@ -63,7 +63,7 @@ service cloud.firestore {
      * The user's unique ID should never change.
      */
     function hasImmutableUserData() {
-      return request.resource.data.id == resource.data.id;
+      return request.resource.data.uid == resource.data.uid;
     }
 
     /**
@@ -72,7 +72,7 @@ service cloud.firestore {
      */
     function hasValidTransactionDataOnCreate(userId, transactionId) {
       let data = request.resource.data;
-      return data.id == transactionId && data.userId == userId;
+      return data.userId == userId;
     }
 
     /**
