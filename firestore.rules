@@ -1,0 +1,121 @@
+/**
+ * Core Philosophy: This ruleset enforces a strict user-ownership model. All user-
+ * specific data, such as profiles and financial transactions, is private and
+ * can only be accessed by the authenticated owner of that data.
+ *
+ * Data Structure: The data is organized hierarchically to reflect ownership. A
+ * top-level `/users` collection contains documents for each user. All related
+ * data for a user, such as their transactions, is stored in a subcollection
+ * (`/transactions`) directly under their specific user document. This structure
+ * allows for simple, fast, and secure path-based authorization.
+ *
+ * Key Security Decisions:
+ * - User Isolation: A user can only ever read or write data within their own
+ *   document tree (i.e., `/users/{their-own-userId}/...`).
+ * - No User Enumeration: Listing the top-level `/users` collection is explicitly
+ *   disallowed to prevent malicious actors from discovering the list of all
+ *   application users.
+ * - Path and Data Consistency: Rules enforce that the `userId` in a document's
+ *   data must match the `userId` in the document path, ensuring relational
+ *   integrity and preventing data from being misplaced or mis-assigned.
+ */
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ------------------------------------------------------------------------
+    // Helper Functions
+    // ------------------------------------------------------------------------
+
+    /**
+     * Returns true if the user is authenticated.
+     */
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    /**
+     * Returns true if the authenticated user's UID matches the provided userId.
+     * This is the fundamental check for data ownership.
+     */
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    /**
+     * Returns true if the user is the owner AND the document already exists.
+     * Used for safe update and delete operations.
+     */
+    function isExistingOwner(userId) {
+      return isOwner(userId) && resource != null;
+    }
+
+    /**
+     * Validates required relational fields on user document creation.
+     * In prototyping mode, we only validate fields essential for auth/structure.
+     */
+    function hasValidUserDataOnCreate(userId) {
+      return request.resource.data.id == userId;
+    }
+
+    /**
+     * Enforces immutability of critical relational fields on user document update.
+     * The user's unique ID should never change.
+     */
+    function hasImmutableUserData() {
+      return request.resource.data.id == resource.data.id;
+    }
+
+    /**
+     * Validates required relational fields on transaction document creation.
+     * Ensures the new transaction is correctly linked to its owner via path and data.
+     */
+    function hasValidTransactionDataOnCreate(userId, transactionId) {
+      let data = request.resource.data;
+      return data.id == transactionId && data.userId == userId;
+    }
+
+    /**
+     * Enforces immutability of critical relational fields on transaction update.
+     * The transaction ID and its owner ID should never change.
+     */
+    function hasImmutableTransactionData() {
+      let data = request.resource.data;
+      return data.id == resource.data.id && data.userId == resource.data.userId;
+    }
+
+    // ------------------------------------------------------------------------
+    // Collection Rules
+    // ------------------------------------------------------------------------
+
+    /**
+     * @description Manages user profile documents.
+     * @path /users/{userId}
+     * @allow (create) An authenticated user can create their own user profile document.
+     * @deny (list) A user cannot list all other users in the system.
+     * @principle Restricts access to a user's own data tree and prevents user enumeration.
+     */
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) && hasValidUserDataOnCreate(userId);
+      allow update: if isExistingOwner(userId) && hasImmutableUserData();
+      allow delete: if isExistingOwner(userId);
+
+      /**
+       * @description Manages a user's private financial transactions.
+       * @path /users/{userId}/transactions/{transactionId}
+       * @allow (create) An authenticated user can create a new transaction for themselves.
+       * @deny (get) An authenticated user cannot get a transaction belonging to another user.
+       * @principle Enforces document ownership for all operations within a user-specific subcollection.
+       */
+      match /transactions/{transactionId} {
+        allow get: if isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && hasValidTransactionDataOnCreate(userId, transactionId);
+        allow update: if isExistingOwner(userId) && hasImmutableTransactionData();
+        allow delete: if isExistingOwner(userId);
+      }
+    }
+  }
+}
