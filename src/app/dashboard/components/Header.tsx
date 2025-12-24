@@ -1,7 +1,6 @@
 'use client';
 
-import { useAuth } from '@/hooks/useAuth';
-import { auth } from '@/lib/firebase/config';
+import { useAuth as useFirebaseAuth } from '@/firebase';
 import { signOut } from 'firebase/auth';
 import { useRouter } from 'next/navigation';
 
@@ -17,14 +16,18 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { LogOut, User as UserIcon } from 'lucide-react';
 import { Logo } from '@/components/Logo';
+import { useAuth } from '@/hooks/useAuth';
 
 export default function Header() {
   const { user } = useAuth();
+  const auth = useFirebaseAuth();
   const router = useRouter();
 
   const handleLogout = async () => {
-    await signOut(auth);
-    router.push('/login');
+    if(auth) {
+      await signOut(auth);
+      router.push('/login');
+    }
   };
   
   const getInitials = (email: string | null | undefined) => {

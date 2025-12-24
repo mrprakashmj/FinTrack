@@ -80,10 +80,7 @@ export default function AddTransactionSheet({ isOpen, onOpenChange }: AddTransac
   const transactionType = form.watch('type');
 
   function onSubmit(data: z.infer<typeof formSchema>) {
-    addTransaction({
-      ...data,
-      date: data.date.toISOString(),
-    });
+    addTransaction(data);
     toast({
       title: 'Transaction Added',
       description: 'Your new transaction has been successfully recorded.',
