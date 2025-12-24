@@ -1,11 +1,11 @@
 'use client';
 
 import * as React from 'react';
-import { Pie, PieChart, Cell } from 'recharts';
+import { Pie, PieChart, Cell, Tooltip, Legend } from 'recharts';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { ChartContainer, ChartTooltip, ChartTooltipContent, ChartConfig } from '@/components/ui/chart';
 import { useTransactions } from '@/hooks/useTransactions';
 import { EXPENSE_CATEGORIES } from '@/lib/constants';
+import { ChartConfig } from '@/components/ui/chart';
 
 export default function SpendingChart() {
   const { transactions } = useTransactions();
@@ -22,16 +22,16 @@ export default function SpendingChart() {
     }, {} as { [key: string]: number });
 
     return Object.entries(spendingByCategory).map(([category, amount]) => ({
-      category,
-      amount,
+      name: category,
+      value: amount,
     }));
   }, [transactions]);
-
+  
   const chartConfig = React.useMemo(() => {
     const config: ChartConfig = {};
     chartData.forEach((data, index) => {
-      config[data.category] = {
-        label: data.category,
+      config[data.name] = {
+        label: data.name,
         color: `hsl(var(--chart-${(index % 5) + 1}))`,
       };
     });
@@ -59,17 +59,30 @@ export default function SpendingChart() {
         <CardTitle>Spending by Category</CardTitle>
         <CardDescription>A pie chart showing your expense distribution.</CardDescription>
       </CardHeader>
-      <CardContent className="flex aspect-square items-center justify-center pb-0">
-        <ChartContainer config={chartConfig} className="mx-auto aspect-square max-h-[300px]">
-          <PieChart>
-            <ChartTooltip content={<ChartTooltipContent nameKey="amount" hideLabel />} />
-            <Pie data={chartData} dataKey="amount" nameKey="category" innerRadius={60}>
+      <CardContent className="flex items-center justify-center pb-0">
+        <PieChart width={300} height={300}>
+            <Pie
+              data={chartData}
+              dataKey="value"
+              nameKey="name"
+              cx="50%"
+              cy="50%"
+              innerRadius={60}
+              outerRadius={80}
+              paddingAngle={5}
+            >
               {chartData.map((entry, index) => (
-                <Cell key={`cell-${index}`} fill={chartConfig[entry.category]?.color} />
+                <Cell key={`cell-${index}`} fill={chartConfig[entry.name]?.color} />
               ))}
             </Pie>
+            <Tooltip
+                contentStyle={{
+                    backgroundColor: 'hsl(var(--card))',
+                    borderColor: 'hsl(var(--border))',
+                }}
+            />
+            <Legend />
           </PieChart>
-        </ChartContainer>
       </CardContent>
     </Card>
   );
